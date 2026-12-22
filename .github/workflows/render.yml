@@ -40,6 +40,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   render:
@@ -71,6 +72,12 @@ jobs:
             "$GITHUB_API_URL/repos/$STORAGE_REPO/contents/uploads/$JOB_ID.zip" || true)"
           [ "$CODE" = 200 ] || fail 'ZIP download failed' "HTTP $CODE. Check that STORAGE_TOKEN has Contents: Read and write on the storage repository, and that the ZIP was uploaded."
 
+      - name: Pull prebuilt sandbox image
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/pull-image.sh
+
       - name: Render in sandbox
         id: render
         env:
@@ -79,6 +86,7 @@ jobs:
           RENDER_QUALITY: ${{ inputs.quality }}
           COMPOSITION_ID: ${{ inputs.composition_id }}
           ENTRY_FILE: ${{ inputs.entry_file }}
+          SANDBOX_PREBUILT: ${{ steps.image.outputs.prebuilt }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/out"
