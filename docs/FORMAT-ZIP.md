@@ -30,7 +30,7 @@ project.zip
 - `package.json` tidak dipakai. Workflow tidak meng-install dependency project.
 - Gunakan path relatif (`assets/logo.png`), bukan path komputer lokal.
 - Renderer: `@hyperframes/producer@0.10.60`, Node 22.19.0.
-- Font sistem di sandbox: Liberation, Noto, dan Noto Color Emoji. Font lain sertakan di `assets/`.
+- Font sistem di sandbox: Liberation, Noto, dan Noto Color Emoji (tanpa huruf Mandarin, Jepang, dan Korea). Font lain sertakan di `assets/`.
 
 ### Contoh index.html
 
@@ -43,7 +43,8 @@ project.zip
        data-width="1080" data-height="1920"
        style="position:relative;width:1080px;height:1920px;background:#111">
     <h1 id="judul" class="clip" data-start="0" data-duration="5" data-track-index="0"
-        style="color:#fff">Halo</h1>
+        style="position:absolute;top:800px;left:80px;right:80px;margin:0;
+               color:#fff;font:700 120px/1.2 'Noto Sans',sans-serif;text-align:center">Halo</h1>
   </div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script>
@@ -65,7 +66,8 @@ Rujukan: https://hyperframes.heygen.com/reference/html-schema (dokumentasi terba
 - Key `window.__timelines` harus sama dengan `data-composition-id`.
 - Timeline dibuat `paused: true` dan tidak boleh loop tanpa batas.
 - Elemen visual berwaktu memakai `class="clip"`; elemen video tidak.
-- Samakan panjang timeline dengan `data-duration`. Catatan: dokumentasi terbaru menyarankan durasi diambil dari timeline tanpa `data-duration` di root; periksa ulang jika versi renderer dinaikkan.
+- Samakan panjang timeline dengan `data-duration`. Contoh di atas sudah dirender dengan 0.10.60. Menurut dokumentasi terbaru, `data-duration` di root boleh dihilangkan dan durasi diambil dari timeline.
+- Sub-komposisi di `compositions/` dimuat lewat `data-composition-src`, dan root-nya dibungkus `<template>`. `index.html` utama tidak dibungkus.
 
 ## 3. Remotion
 
