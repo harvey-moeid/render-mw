@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F8FAFC" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Render HyperFrames and Remotion projects in the cloud." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Render Studio" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Render Studio</title>
+    <script>
+      // Apply the saved theme before first paint so there is no light/dark flash.
+      (function () {
+        try {
+          var t = localStorage.getItem('rs-theme');
+          if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+          var dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0B1120' : '#F8FAFC');
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      /* In-app splash: shown until React has rendered, so launch feels continuous. */
+      :root { --splash-bg: #F8FAFC; --splash-track: #E2E8F0; }
+      @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --splash-bg: #0B1120; --splash-track: #22304A; } }
+      :root[data-theme="dark"] { --splash-bg: #0B1120; --splash-track: #22304A; }
+      html, body { margin: 0; background: var(--splash-bg); }
+      #splash { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 22px; background: var(--splash-bg); transition: opacity .25s ease; }
+      #splash.hide { opacity: 0; pointer-events: none; }
+      #splash img { width: 88px; height: 88px; }
+      #splash i { display: block; width: 72px; height: 4px; border-radius: 4px; background: var(--splash-track); overflow: hidden; }
+      #splash i::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 4px; background: #2563EB; animation: splash-run 1s ease-in-out infinite; }
+      @keyframes splash-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { #splash i::after { animation: none; width: 100%; } }
+    </style>
+  </head>
+  <body>
+    <div id="splash" aria-hidden="true"><img src="/logo-mark.png" alt="" /><i></i></div>
+    <div id="root"></div>
+    <noscript>Render Studio needs JavaScript to run.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,113 @@
+name: Render composition
+run-name: Render ${{ inputs.job_id }} · ${{ inputs.engine }}
+
+# This repository is PUBLIC: its logs and artifacts are visible to others.
+# Never print project content here and never upload artifacts. Everything goes to the private storage repository.
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine:
+        description: Rendering engine
+        required: true
+        type: choice
+        options: [hyperframes, remotion]
+      job_id:
+        description: Unique render job identifier (the ZIP is uploads/<job_id>.zip in the storage repository)
+        required: true
+        type: string
+      fps:
+        description: HyperFrames output FPS (Remotion follows the composition)
+        required: true
+        default: '30'
+        type: choice
+        options: ['24', '25', '30', '50', '60']
+      composition_id:
+        description: Remotion composition ID (ignored for HyperFrames)
+        required: false
+        type: string
+      entry_file:
+        description: Remotion entry file
+        required: false
+        default: 'src/index.ts'
+        type: string
+      quality:
+        description: HyperFrames quality / Remotion CRF preset
+        required: true
+        default: standard
+        type: choice
+        options: [draft, standard, high]
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      STORAGE_REPO: ${{ vars.STORAGE_REPO || format('{0}-storage', github.repository) }}
+      JOB_ID: ${{ inputs.job_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download ZIP from private storage
+        id: download
+        env:
+          GH_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error title=$1::$2"; exit 1; }
+          [[ "$JOB_ID" =~ ^[A-Za-z0-9._-]{1,80}$ ]] || fail 'Invalid job' 'Invalid job ID.'
+          [ -n "$GH_TOKEN" ] || fail 'Missing secret' 'Add the STORAGE_TOKEN secret to this repository (see README).'
+          PRIVATE="$(gh api "repos/$STORAGE_REPO" --jq .private)" || fail 'Storage unreachable' 'STORAGE_TOKEN cannot read the storage repository.'
+          [ "$PRIVATE" = true ] || fail 'Storage is public' 'The storage repository must be private.'
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$STORAGE_REPO/contents/uploads/$JOB_ID.zip" > "$RUNNER_TEMP/input.zip" 2>/dev/null \
+            || fail 'Upload not found' 'The ZIP for this job is not in the storage repository.'
+
+      - name: Render in sandbox
+        id: render
+        env:
+          ENGINE: ${{ inputs.engine }}
+          RENDER_FPS: ${{ inputs.fps }}
+          RENDER_QUALITY: ${{ inputs.quality }}
+          COMPOSITION_ID: ${{ inputs.composition_id }}
+          ENTRY_FILE: ${{ inputs.entry_file }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          # All output goes to a private log file, not to this public log.
+          if ! { python3 scripts/extract-safe-zip.py "$RUNNER_TEMP/input.zip" "$RUNNER_TEMP/project" \
+                 && bash scripts/sandbox.sh "$RUNNER_TEMP/project" "$RUNNER_TEMP/out"; } > "$RUNNER_TEMP/render.log" 2>&1; then
+            echo '::error title=Render failed::The full log is in the private storage repository.'
+            exit 1
+          fi
+          OUT="$RUNNER_TEMP/out/$JOB_ID.mp4"
+          if [ ! -f "$OUT" ] || [ -L "$OUT" ]; then
+            echo 'RENDER_ERROR: The render finished without producing an MP4 file.' >> "$RUNNER_TEMP/render.log"
+            echo '::error title=No video::The render produced no MP4.'
+            exit 1
+          fi
+
+      - name: Publish result to private storage
+        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ secrets.STORAGE_TOKEN }}
+          RENDER_OUTCOME: ${{ steps.render.outcome }}
+        run: |
+          set -euo pipefail
+          TAG="render-$JOB_ID"
+          FILES=("$RUNNER_TEMP/render.log")
+          if [ "$RENDER_OUTCOME" = success ]; then
+            FILES+=("$RUNNER_TEMP/out/$JOB_ID.mp4")
+            echo 'Render completed.' > "$RUNNER_TEMP/notes.txt"
+          else
+            REASON="$(grep -m1 -E '^(RENDER_ERROR:|Unsafe or invalid ZIP:|npm (error|ERR!) |[A-Za-z]*Error( \[[A-Za-z0-9_]+\])?:)' "$RUNNER_TEMP/render.log" | sed 's/^RENDER_ERROR: //' | cut -c1-300 || true)"
+            printf '%s\n' "${REASON:-Render failed. Read render.log in this release.}" > "$RUNNER_TEMP/notes.txt"
+          fi
+          gh release delete "$TAG" --repo "$STORAGE_REPO" --yes --cleanup-tag >/dev/null 2>&1 || true
+          gh release create "$TAG" "${FILES[@]}" --repo "$STORAGE_REPO" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.txt" >/dev/null 2>&1 \
+            || { echo '::error title=Publish failed::Could not create the release in the storage repository.'; exit 1; }

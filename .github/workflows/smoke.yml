@@ -1,0 +1,38 @@
+name: Sandbox smoke test
+
+# Renders the public examples through the same sandbox as render.yml. Uses no secrets.
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/**', 'examples/**', '.github/workflows/smoke.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [hyperframes, remotion]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Render example
+        env:
+          ENGINE: ${{ matrix.engine }}
+          JOB_ID: smoke
+          RENDER_FPS: '24'
+          RENDER_QUALITY: draft
+          COMPOSITION_ID: Smoke
+          ENTRY_FILE: src/index.ts
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp -r "examples/$ENGINE" "$RUNNER_TEMP/project"
+          bash scripts/sandbox.sh "$RUNNER_TEMP/project" "$RUNNER_TEMP/out"
+          ffprobe_out="$(docker run --rm -v "$RUNNER_TEMP/out:/out" --entrypoint ffprobe render-sandbox -v error -show_entries format=duration -of csv=p=0 /out/smoke.mp4)"
+          echo "Duration: $ffprobe_out"

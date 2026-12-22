@@ -1,0 +1,116 @@
+# Panduan Format ZIP untuk Render Studio
+
+## 1. Aturan umum
+
+| Item | Aturan | Dicek oleh |
+|---|---|---|
+| Ekstensi | `.zip` | dashboard |
+| Ukuran upload | maks. 25 MB | dashboard |
+| Jumlah entri | maks. 10.000 | workflow |
+| Ukuran setelah ekstrak | maks. 2 GiB total, 1 GiB per file | workflow |
+| Ditolak | path absolut, drive letter, `..` | dashboard dan workflow |
+| Ditolak | symlink, entri berpassword | workflow |
+
+Pengaturan render: kualitas draft/standard/high, output MP4. Pilihan FPS (24/25/30/50/60) hanya berlaku untuk HyperFrames.
+
+## 2. HyperFrames
+
+### Struktur
+
+```
+project.zip
+├── index.html
+├── compositions/      (opsional, sub-komposisi)
+└── assets/            (gambar, video, audio, font, JS)
+```
+
+- `index.html` wajib ada di root ZIP atau tepat satu folder di bawahnya.
+- Folder berawalan titik, `node_modules`, dan `__MACOSX` dilewati saat mencari entry.
+- `package.json` tidak dipakai. Workflow tidak meng-install dependency project.
+- Gunakan path relatif (`assets/logo.png`), bukan path komputer lokal.
+- Renderer: `@hyperframes/producer@0.10.32`, Node 22.19.0.
+
+### Contoh index.html
+
+```html
+<!doctype html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="margin:0">
+  <div id="root" data-composition-id="main" data-start="0" data-duration="5"
+       data-width="1080" data-height="1920"
+       style="position:relative;width:1080px;height:1920px;background:#111">
+    <h1 id="judul" class="clip" data-start="0" data-duration="5" data-track-index="0"
+        style="color:#fff">Halo</h1>
+  </div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.from('#judul', { opacity: 0, duration: 1 }, 0);
+    tl.to({}, { duration: 4 }, 1); // panjang timeline = 5 detik
+    window.__timelines = window.__timelines || {};
+    window.__timelines['main'] = tl;
+  </script>
+</body>
+</html>
+```
+
+### Konvensi komposisi
+
+Rujukan: https://hyperframes.heygen.com/reference/html-schema (dokumentasi terbaru, bisa berbeda dari versi 0.10.32).
+
+- Root wajib punya `data-composition-id`, `data-width`, `data-height`.
+- Key `window.__timelines` harus sama dengan `data-composition-id`.
+- Timeline dibuat `paused: true` dan tidak boleh loop tanpa batas.
+- Elemen visual berwaktu memakai `class="clip"`; elemen video tidak.
+- Samakan panjang timeline dengan `data-duration`. Catatan: dokumentasi terbaru menyarankan durasi diambil dari timeline tanpa `data-duration` di root; periksa ulang jika versi renderer dinaikkan.
+
+## 3. Remotion
+
+### Struktur
+
+```
+project.zip
+├── package.json
+├── package-lock.json  (opsional)
+├── tsconfig.json
+├── src/
+│   ├── index.ts       (registerRoot)
+│   ├── Root.tsx       (daftar Composition)
+│   └── Video.tsx
+└── public/
+```
+
+- Root project = folder `package.json` yang paling dangkal (maks. kedalaman 5).
+- `remotion` wajib ada di dependencies. Samakan versi semua paket `@remotion/*`.
+- `package-lock.json` ada: `npm ci`. Tidak ada: `npm install`.
+- `@remotion/cli` ditambahkan otomatis jika belum ada.
+- Entry default `src/index.ts`, relatif terhadap root project.
+- Composition ID wajib diisi dan harus sama persis.
+- FPS dan durasi mengikuti composition. Pilihan FPS di dashboard diabaikan.
+- CRF: draft 28, standard 18, high 14.
+
+## 4. Cara membuat ZIP
+
+Jalankan dari dalam folder project:
+
+```bash
+zip -r ../project.zip . -x 'node_modules/*' '.git/*' '.env*' 'out/*' '*.DS_Store'
+```
+
+## 5. Troubleshooting
+
+| Masalah | Perbaikan |
+|---|---|
+| `index.html` tidak ditemukan | Taruh di root atau satu folder di bawahnya |
+| `package.json` tidak ditemukan | Sertakan di ZIP Remotion |
+| `remotion` tidak terdaftar | Tambahkan ke dependencies |
+| Entry file not found | Periksa kolom Entry file |
+| Composition ID kosong | Isi di dashboard |
+
+## 6. Keamanan
+
+- ZIP di-commit ke `uploads/` di repo storage **privat**. ZIP yang lama tetap ada di git history repo itu.
+- Jangan sertakan `.env`, token, atau data internal.
+- Project Remotion menjalankan kode di runner; render hanya ZIP yang dipercaya.
+- Hasil render disimpan sebagai GitHub Release di repo privat sampai Anda hapus.

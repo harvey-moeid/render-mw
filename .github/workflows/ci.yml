@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Type-check, build, PWA check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        # npm ci when a lockfile is committed; otherwise install the pinned versions (same as deploy.yml).
+        run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Type-check and build (GitHub Pages base path)
+        env:
+          GITHUB_PAGES: 'true'
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: npm run build
+      - name: Check PWA output
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const fail = (msg) => { console.error('PWA check failed: ' + msg); process.exit(1); };
+          const need = (file) => { if (!fs.existsSync('dist/' + file)) fail(file + ' is missing from dist/'); };
+          need('index.html'); need('sw.js'); need('manifest.webmanifest');
+          const manifest = JSON.parse(fs.readFileSync('dist/manifest.webmanifest', 'utf8'));
+          if (manifest.display !== 'standalone') fail('manifest display must be "standalone"');
+          const sizes = (manifest.icons || []).map((i) => i.sizes);
+          if (!sizes.includes('192x192') || !sizes.includes('512x512')) fail('manifest needs 192x192 and 512x512 icons');
+          if (!(manifest.icons || []).some((i) => (i.purpose || '').includes('maskable'))) fail('manifest needs a maskable icon');
+          for (const icon of manifest.icons) need(icon.src);
+          for (const shortcut of manifest.shortcuts || []) for (const icon of shortcut.icons || []) need(icon.src);
+          const html = fs.readFileSync('dist/index.html', 'utf8');
+          if (!/viewport-fit=cover/.test(html)) fail('index.html viewport needs viewport-fit=cover');
+          if (!/rel="manifest"/.test(html)) fail('index.html does not link the manifest');
+          const sw = fs.readFileSync('dist/sw.js', 'utf8');
+          for (const needle of ['SKIP_WAITING', "addEventListener('fetch'"]) if (!sw.includes(needle)) fail('sw.js is missing ' + needle);
+          console.log('PWA output looks good.');
+          EOF
