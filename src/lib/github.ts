@@ -81,9 +81,24 @@ export async function dispatchRender(config: GitHubConfig, input: {
   engine: 'hyperframes' | 'remotion'; job_id: string; fps: string;
   composition_id: string; entry_file: string; quality: string;
 }) {
-  await request(config, `/repos/${config.owner}/${config.repo}/actions/workflows/render.yml/dispatches`, {
-    method: 'POST', body: JSON.stringify({ ref: config.branch, inputs: input }),
-  });
+  try {
+    await request(config, `/repos/${config.owner}/${config.repo}/actions/workflows/render.yml/dispatches`, {
+      method: 'POST', body: JSON.stringify({ ref: config.branch, inputs: input }),
+    });
+  } catch (error) {
+    // Only a 4xx proves no run was created. After a network or server error the run may exist and still need the ZIP.
+    if (error instanceof GitHubError && error.status >= 400 && error.status < 500) {
+      // Best effort: a failed cleanup must not hide the original error.
+      await deleteArchive(config, input.job_id).catch(() => undefined);
+    }
+    throw error;
+  }
+}
+
+async function deleteArchive(config: GitHubConfig, jobId: string) {
+  const zip = `/repos/${config.owner}/${config.storage}/contents/uploads/${encodeURIComponent(jobId)}.zip`;
+  const { sha } = await request<{ sha: string }>(config, zip);
+  await request(config, zip, { method: 'DELETE', body: JSON.stringify({ message: `Delete render input ${jobId}`, sha }) });
 }
 
 export type WorkflowRun = {
