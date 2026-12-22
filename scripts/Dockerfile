@@ -14,7 +14,9 @@ RUN npm init -y >/dev/null \
 COPY render-hyperframes.mjs render-in-container.sh /tools/
 # Name the browser explicitly: HyperFrames ignores a cached build owned by a different UID than the one rendering.
 RUN SHELL_BIN="$(find /opt/home -type f -name chrome-headless-shell | head -n 1)" && test -n "$SHELL_BIN" \
-    && ln -s "$SHELL_BIN" /opt/chrome-headless-shell
+    && ln -s "$SHELL_BIN" /opt/chrome-headless-shell \
+    && chmod -R a+rX /opt/home \
+    && setpriv --reuid=12345 --regid=12345 --clear-groups test -x /opt/chrome-headless-shell
 ENV PRODUCER_HEADLESS_SHELL_PATH=/opt/chrome-headless-shell
 # The container runs as the runner's unprivileged UID, which needs a writable HOME.
 ENV HOME=/tmp
