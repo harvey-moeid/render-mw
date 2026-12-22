@@ -63,7 +63,7 @@ Daftar kesalahan ZIP ada di [docs/FORMAT-ZIP.md](docs/FORMAT-ZIP.md).
 ## Memperbarui versi renderer
 
 1. HyperFrames: ganti kedua nomor versi di `scripts/Dockerfile`.
-2. Remotion: samakan semua paket `remotion` dan `@remotion/*` di `templates/remotion-tiktok/package.json` dan `examples/remotion/package.json`.
+2. Remotion: samakan semua paket `remotion` dan `@remotion/*` di `templates/remotion-tiktok/package.json` dan `examples/remotion/package.json`, lalu versi di `scripts/render-in-container.sh`.
 3. Perbarui tabel versi di README dan dokumen lain.
 4. Kerjakan di branch, lalu jalankan workflow **Sandbox smoke test** pada branch itu. Gabungkan ke `main` kalau kedua engine lolos.
 5. Smoke test hanya memakai contoh sederhana, jadi cek satu render asli sesudahnya.
@@ -84,7 +84,8 @@ Project dari ZIP dijalankan di dalam container Docker (`scripts/sandbox.sh`) tan
 - Upload dari browser maksimal 25 MB.
 - Batas waktu: render 45 menit, seluruh job 60 menit.
 - Riwayat di dashboard menampilkan 20 job terakhir.
-- Image sandbox dibangun ulang tiap run (tambahan sekitar 1-2 menit).
+- Image sandbox diambil dari GHCR (dibuat oleh `image.yml`). Kalau belum tersedia, image dibangun di run itu.
+- Remotion 4.0.551 memakai browser bawaan image. Versi lain mengunduh browsernya sendiri tiap run.
 - ZIP yang dihapus tetap ada di git history repo storage.
 
 ## Struktur repo
@@ -92,7 +93,7 @@ Project dari ZIP dijalankan di dalam container Docker (`scripts/sandbox.sh`) tan
 | Path | Isi |
 |---|---|
 | `src/`, `public/`, `index.html` | Dashboard (React + Vite) |
-| `.github/workflows/` | `render.yml`, `deploy.yml`, `ci.yml`, `smoke.yml` |
+| `.github/workflows/` | `render.yml`, `deploy.yml`, `ci.yml`, `smoke.yml`, `image.yml` |
 | `scripts/` | Dockerfile sandbox, skrip render, ekstraktor ZIP |
 | `examples/` | Contoh kecil untuk smoke test |
 | `templates/remotion-tiktok/` | Starter Remotion 9:16 |
