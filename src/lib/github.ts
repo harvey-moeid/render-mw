@@ -101,6 +101,34 @@ export async function listReleases(config: GitHubConfig) {
   return request<Release[]>(config, `/repos/${config.owner}/${config.storage}/releases?per_page=50`);
 }
 
+// ---- Delete ----------------------------------------------------------------
+
+/** Removes everything belonging to a finished job: result release, its tag, the ZIP and the run history. */
+export async function deleteJob(config: GitHubConfig, runId: number, jobId: string) {
+  const storage = `/repos/${config.owner}/${config.storage}`;
+  // Already gone counts as deleted, so a half-finished delete can simply be repeated.
+  const ignoreMissing = async <T,>(work: Promise<T>): Promise<T | undefined> => {
+    try { return await work; } catch (error) {
+      // GitHub answers 422 "Reference does not exist" for a missing tag.
+      if (error instanceof GitHubError && (error.status === 404 || (error.status === 422 && error.message.includes('does not exist')))) return undefined;
+      throw error;
+    }
+  };
+  // Without this check a token that cannot see the repository would look like "already deleted".
+  await request(config, storage);
+  if (jobId) {
+    const tag = `render-${jobId}`;
+    const release = await ignoreMissing(request<{ id: number }>(config, `${storage}/releases/tags/${encodeURIComponent(tag)}`));
+    if (release) await ignoreMissing(request(config, `${storage}/releases/${release.id}`, { method: 'DELETE' }));
+    await ignoreMissing(request(config, `${storage}/git/refs/tags/${encodeURIComponent(tag)}`, { method: 'DELETE' }));
+    const zip = `${storage}/contents/uploads/${encodeURIComponent(jobId)}.zip`;
+    const file = await ignoreMissing(request<{ sha: string }>(config, zip));
+    if (file) await ignoreMissing(request(config, zip, { method: 'DELETE', body: JSON.stringify({ message: `Delete render input ${jobId}`, sha: file.sha }) }));
+  }
+  // Last, so the job stays in the list (and can be retried) if anything above failed.
+  await ignoreMissing(request(config, `/repos/${config.owner}/${config.repo}/actions/runs/${runId}`, { method: 'DELETE' }));
+}
+
 // ---- Failure reasons -------------------------------------------------------
 
 const STEP_HINTS: Record<string, string> = {

@@ -16,6 +16,10 @@ Render video HyperFrames / Remotion dari HP. Kode dan workflow ada di repo publi
 
 Jika nama repo storage bukan `<nama-repo>-storage`, buat Actions variable `STORAGE_REPO` berisi `owner/repo`.
 
+## Menghapus job
+
+Tombol **Delete** di tiap job yang sudah selesai menghapus release (MP4 dan log), tag, ZIP, dan riwayat run. ZIP masih ada di git history repo storage.
+
 ## Privasi
 
 - Log publik hanya berisi status. Output render masuk ke `render.log` di release privat.

@@ -3,16 +3,17 @@ import JSZip from 'jszip';
 import {
   ArrowDownToLine, ArrowRight, Ban, Bell, Check, CircleAlert, Clapperboard, Clock3, Cloud, CloudUpload, Download, ExternalLink, FileArchive,
   Github, History as HistoryIcon, House, KeyRound, Layers3, LoaderCircle, LockKeyhole, Moon, RefreshCw, Settings as SettingsIcon, ShieldCheck,
-  Smartphone, Sun, Video, WifiOff, X,
+  Smartphone, Sun, Trash2, Video, WifiOff, X,
 } from 'lucide-react';
-import { dispatchRender, getRunFailure, listReleases, listRuns, uploadArchive, verifyConnection, type GitHubConfig, type Release, type WorkflowRun } from './lib/github';
+import { deleteJob, dispatchRender, getRunFailure, listReleases, listRuns, uploadArchive, verifyConnection, type GitHubConfig, type Release, type WorkflowRun } from './lib/github';
 import { EmptyState, ErrorState, Row, Segmented, Skeleton, StatusChip, Switch, type Tone } from './components/ui';
 import { checkForUpdate, notificationsEnabled, notificationsSupported, setNotificationsPref, showNotification, useAppUpdate, useInstall, useOnline } from './pwa';
 import { useTheme, type ThemePref } from './theme';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const CONFIG_KEY = 'render-mw-config';
-const releaseTag = (run: WorkflowRun) => `render-${/^Render (\S+) ·/.exec(run.display_title || '')?.[1] ?? ''}`;
+const jobIdOf = (run: WorkflowRun) => /^Render (\S+) ·/.exec(run.display_title || '')?.[1] ?? '';
+const releaseTag = (run: WorkflowRun) => `render-${jobIdOf(run)}`;
 type Engine = 'hyperframes' | 'remotion';
 type Tab = 'home' | 'render' | 'history' | 'settings';
 type Notice = { type: 'success' | 'error' | 'info'; text: string };
@@ -48,7 +49,7 @@ const statusText = (run: WorkflowRun) => run.status === 'completed'
   : run.status === 'in_progress' ? 'Rendering' : run.status === 'queued' ? 'Queued' : run.status;
 const StatusIcon = ({ tone }: { tone: Tone }) => tone === 'live' ? <LoaderCircle size={20} className="spin" /> : tone === 'good' ? <Check size={20} /> : tone === 'warn' ? <Ban size={20} /> : <X size={20} />;
 
-function RunCard({ run, reason, release }: { run: WorkflowRun; reason: string; release?: Release }) {
+function RunCard({ run, reason, release, deleting, onDelete }: { run: WorkflowRun; reason: string; release?: Release; deleting: boolean; onDelete: (run: WorkflowRun) => void }) {
   const tone = statusTone(run);
   const video = release?.assets.find((asset) => asset.name.endsWith('.mp4'));
   return <article className="card run">
@@ -62,6 +63,9 @@ function RunCard({ run, reason, release }: { run: WorkflowRun; reason: string; r
       <a className="btn btn-tonal" href={release?.html_url ?? run.html_url} target="_blank" rel="noreferrer"><ExternalLink size={18} /> {release ? 'Files & log' : 'GitHub'}</a>
       {video && <a className="btn btn-primary" href={video.browser_download_url} target="_blank" rel="noreferrer"><ArrowDownToLine size={18} /> Download</a>}
     </div>
+    {run.status === 'completed' && <button className="btn btn-text btn-delete" onClick={() => onDelete(run)} disabled={deleting}>
+      {deleting ? <LoaderCircle size={18} className="spin" /> : <Trash2 size={18} />} {deleting ? 'Deleting…' : 'Delete'}
+    </button>}
   </article>;
 }
 
@@ -99,6 +103,7 @@ export default function App() {
   const [runsError, setRunsError] = useState<string | null>(null);
   const [loadingRuns, setLoadingRuns] = useState(false);
   const [showToken, setShowToken] = useState(false);
+  const [deleting, setDeleting] = useState<number[]>([]);
   const [failures, setFailures] = useState<Record<number, string>>({});
   const [waiting, setWaiting] = useState(false); // a render was just dispatched and its run has not shown up yet
   const [tick, setTick] = useState(0); // bumped after every refresh so polling keeps going, even after an error
@@ -306,6 +311,17 @@ export default function App() {
     finally { setBusy(false); setBusyLabel(''); }
   };
 
+  const handleDelete = async (run: WorkflowRun) => {
+    if (!window.confirm(`Delete "${runTitle(run)}"?\n\nThis removes the video, log, uploaded ZIP and job history. It cannot be undone.`)) return;
+    setDeleting((prev) => [...prev, run.id]);
+    try {
+      await deleteJob(config, run.id, jobIdOf(run));
+      setRuns((prev) => prev.filter((item) => item.id !== run.id));
+      setNotice({ type: 'success', text: `Deleted ${runTitle(run)}.` });
+    } catch (error) { setNotice({ type: 'error', text: `Could not delete: ${error instanceof Error ? error.message : 'unknown error'}` }); }
+    finally { setDeleting((prev) => prev.filter((id) => id !== run.id)); }
+  };
+
   const reasonFor = (run: WorkflowRun) => {
     if (run.status !== 'completed' || run.conclusion === 'success' || run.conclusion === 'skipped') return '';
     if (run.conclusion === 'cancelled') return 'This run was cancelled on GitHub.';
@@ -369,7 +385,7 @@ export default function App() {
       </section>
       <div className="section-title"><h2>Latest job</h2>{runs.length > 1 && <button className="link" onClick={() => go('history')}>See all</button>}</div>
       {!runsLoaded ? <RunSkeletons /> : runsError && !latest ? <ErrorState title="Couldn’t load jobs" text={runsError} onRetry={() => void refreshRuns()} busy={loadingRuns} />
-        : latest ? <RunCard run={latest} reason={reasonFor(latest)} release={releases[releaseTag(latest)]} />
+        : latest ? <RunCard run={latest} reason={reasonFor(latest)} release={releases[releaseTag(latest)]} deleting={deleting.includes(latest.id)} onDelete={(r) => void handleDelete(r)} />
         : <EmptyState icon={<Clapperboard size={26} />} title="No renders yet" text="Your first render will show up here." action={<button className="btn btn-tonal" onClick={() => go('render')}>Create a render</button>} />}
     </>}
   </>;
@@ -420,7 +436,7 @@ export default function App() {
       : !runsLoaded || (loadingRuns && !runs.length) ? <RunSkeletons />
       : runsError && !runs.length ? <ErrorState title="Couldn’t load history" text={runsError} onRetry={() => void refreshRuns()} busy={loadingRuns} />
       : !runs.length ? <EmptyState icon={<Clock3 size={26} />} title="No render jobs yet" text="Your renders will appear here after you start one." action={<button className="btn btn-primary" onClick={() => go('render')}>Create first render</button>} />
-      : <>{runs.map((run) => <RunCard key={run.id} run={run} reason={reasonFor(run)} release={releases[releaseTag(run)]} />)}<p className="footnote">Showing the latest 20 jobs.</p></>}
+      : <>{runs.map((run) => <RunCard key={run.id} run={run} reason={reasonFor(run)} release={releases[releaseTag(run)]} deleting={deleting.includes(run.id)} onDelete={(r) => void handleDelete(r)} />)}<p className="footnote">Showing the latest 20 jobs.</p></>}
   </>;
 
   const settingsScreen = <>
