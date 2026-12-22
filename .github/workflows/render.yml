@@ -65,8 +65,11 @@ jobs:
           [ -n "$GH_TOKEN" ] || fail 'Missing secret' 'Add the STORAGE_TOKEN secret to this repository (see README).'
           PRIVATE="$(gh api "repos/$STORAGE_REPO" --jq .private)" || fail 'Storage unreachable' 'STORAGE_TOKEN cannot read the storage repository.'
           [ "$PRIVATE" = true ] || fail 'Storage is public' 'The storage repository must be private.'
-          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$STORAGE_REPO/contents/uploads/$JOB_ID.zip" > "$RUNNER_TEMP/input.zip" 2>/dev/null \
-            || fail 'Upload not found' 'The ZIP for this job is not in the storage repository.'
+          if ! gh api -H 'Accept: application/vnd.github.raw+json' "repos/$STORAGE_REPO/contents/uploads/$JOB_ID.zip" > "$RUNNER_TEMP/input.zip" 2>"$RUNNER_TEMP/api.err"; then
+            # Only the status code is printed; the response itself stays off the public log.
+            CODE="$(grep -oE 'HTTP [0-9]{3}' "$RUNNER_TEMP/api.err" | head -n 1 || true)"
+            fail 'ZIP download failed' "${CODE:-Request failed}. Check that STORAGE_TOKEN has Contents: Read and write on the storage repository, and that the ZIP was uploaded."
+          fi
 
       - name: Render in sandbox
         id: render

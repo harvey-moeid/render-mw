@@ -23,7 +23,7 @@ export function explainError(status: number, raw: string): string {
     if (lower.includes('rate limit')) return 'GitHub rate limit reached. Wait a few minutes and try again.';
     return 'The token does not have permission for this action. It needs access to both repositories, with Contents: Read and write and Actions: Read and write.';
   }
-  if (status === 404) return 'GitHub could not find the repository, the branch, or the workflow file .github/workflows/render.yml. Check owner, repository and branch in Settings, make sure render.yml exists on that branch, and that the token has access to this repository.';
+  if (status === 404) return 'GitHub could not find a repository, the branch, or render.yml. Check the owner, both repository names and the branch in Settings, and that the token has access to both repositories.';
   if (status === 409) return 'GitHub reported a conflict while saving. Wait a moment and try again.';
   if (status === 422) return `GitHub could not process the request${raw ? `: ${raw}` : '.'}`;
   if (status >= 500) return `GitHub is having problems (${status}). Try again in a few minutes.`;

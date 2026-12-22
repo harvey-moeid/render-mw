@@ -192,7 +192,7 @@ export default function App() {
   };
 
   // Called with the freshly loaded runs. Tells the user when a run they were waiting on has finished.
-  const announceFinished = (next: WorkflowRun[]) => {
+  const announceFinished = (next: WorkflowRun[], found: Record<string, Release>) => {
     const pendingJob = pending.current;
     const wasActive = prevActive.current;
     const nowActive = new Set<number>();
@@ -214,7 +214,9 @@ export default function App() {
     const bad = finished.find((run) => run.conclusion !== 'success' && run.conclusion !== 'cancelled');
     if (bad) {
       requestedReasons.current.add(bad.id);
-      void getRunFailure(config, bad.id).catch(() => null).then((reason) => {
+      void getRunFailure(config, bad.id).catch(() => null).then((hint) => {
+        // The workflow writes the exact reason into the private release; the step hint is only a fallback.
+        const reason = found[releaseTag(bad)]?.body?.trim() || hint;
         setFailures((prev) => ({ ...prev, [bad.id]: reason || FALLBACK_REASON }));
         setNotice({ type: 'error', text: `Render failed: ${runTitle(bad)}. ${reason || 'Open Render history for details.'}` });
         alert('Render failed', runTitle(bad));
@@ -241,9 +243,10 @@ export default function App() {
     if (!silent) setLoadingRuns(true);
     try {
       const [next, found] = await Promise.all([listRuns(config), listReleases(config)]);
-      setReleases(Object.fromEntries(found.map((release) => [release.tag_name, release])));
+      const byTag = Object.fromEntries(found.map((release) => [release.tag_name, release]));
+      setReleases(byTag);
       pollErrors.current = 0;
-      announceFinished(next);
+      announceFinished(next, byTag);
       setRuns(next); setRunsError(null);
     } catch (error) {
       // Background polling only complains after 3 failures in a row, so one hiccup does not spam the snackbar.
