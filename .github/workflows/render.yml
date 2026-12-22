@@ -108,7 +108,8 @@ jobs:
             FILES+=("$RUNNER_TEMP/out/$JOB_ID.mp4")
             echo 'Render completed.' > "$RUNNER_TEMP/notes.txt"
           else
-            REASON="$(grep -m1 -E '^(RENDER_ERROR:|Unsafe or invalid ZIP:|npm (error|ERR!) |[A-Za-z]*Error( \[[A-Za-z0-9_]+\])?:)' "$RUNNER_TEMP/render.log" | sed 's/^RENDER_ERROR: //' | cut -c1-300 || true)"
+            # RENDER_ERROR lines win over earlier library errors in the same log.
+            REASON="$({ grep -m1 '^RENDER_ERROR:' "$RUNNER_TEMP/render.log" || grep -m1 -E '^(Unsafe or invalid ZIP:|npm (error|ERR!) |[A-Za-z]*Error( \[[A-Za-z0-9_]+\])?:)' "$RUNNER_TEMP/render.log"; } | sed 's/^RENDER_ERROR: //' | cut -c1-300 || true)"
             printf '%s\n' "${REASON:-Render failed. Read render.log in this release.}" > "$RUNNER_TEMP/notes.txt"
           fi
           gh release delete "$TAG" --repo "$STORAGE_REPO" --yes --cleanup-tag >/dev/null 2>&1 || true
