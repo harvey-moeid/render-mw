@@ -1,7 +1,7 @@
-# Template Remotion TikTok (9:16) untuk Render Studio
+# Template Remotion TikTok (9:16) untuk Render MW
 
 Starter project Remotion 1080×1920 @ 30 fps yang siap di-ZIP dan dirender lewat
-Render Studio (`harvey-moeid/render`). Dipakai bersama **MASTER PROMPT v2.0**: AI hanya
+Render MW (`harvey-moeid/render-mw`). Dipakai bersama Master Prompt Remotion TikTok: AI hanya
 mengisi data, scene, dan karakter; kerangka teknis sudah tetap.
 
 ## Versi terkunci
@@ -14,9 +14,9 @@ mengisi data, scene, dan karakter; kerangka teknis sudah tetap.
 
 Semua versi **pasti** (tanpa `^`/`~`) dan semua paket `@remotion/*` bernomor sama.
 
-`package-lock.json` ikut disertakan di ZIP starter (`remotion-tiktok-starter.zip`), jadi workflow memakai `npm ci` (reproducible); salinan di repo ini tidak menyimpan lockfile, jadi buat dengan `npm install` bila memulai dari folder ini. **Jika kamu
-menambah atau mengubah dependency, hapus `package-lock.json` dari ZIP** (workflow lalu memakai
-`npm install`); lockfile yang tidak sinkron dengan `package.json` membuat `npm ci` gagal.
+Folder ini tidak menyimpan `package-lock.json`, jadi workflow memakai `npm install`. Kalau
+Anda menyertakan lockfile di ZIP, workflow memakai `npm ci`, dan lockfile yang tidak sinkron
+dengan `package.json` membuat render gagal. Hapus lockfile setiap kali dependency berubah.
 
 Kenapa bukan `4.0.450` (versi uji di run #1)? Di registry, `@remotion/cli@4.0.450` bergantung
 pada paket `4.0.449`, dan `@remotion/fonts@4.0.450` membawa `remotion@4.0.449` sendiri.
@@ -76,8 +76,7 @@ melempar "Multiple versions of Remotion detected". Run #1 aman karena hanya mema
 
 ## Status verifikasi
 
-Diuji di sandbox: `npm install`, `npx remotion versions` (bersih), `npx tsc --noEmit` (lolos),
-`npx remotion bundle` (lolos), dan unit-test logika `groupWords`.
-**Belum diuji:** render MP4 sungguhan (unduhan browser Remotion diblokir di sandbox).
-Lakukan render pertama kualitas *draft* lewat Render Studio, lalu cek MP4 dengan `ffprobe`
-(durasi dan stream audio).
+Dengan `4.0.551`: `npm install`, `npx remotion versions` (semua paket cocok),
+`npx tsc --noEmit`, dan `npx remotion bundle` lolos.
+**Belum diuji:** render MP4 template ini di Render MW (smoke test memakai contoh lain di
+`examples/`). Lakukan render pertama dengan kualitas *draft*, lalu cek durasi dan audionya.

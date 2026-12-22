@@ -1,4 +1,4 @@
-# Panduan Format ZIP untuk Render Studio
+# Panduan Format ZIP untuk Render MW
 
 ## 1. Aturan umum
 
@@ -10,6 +10,7 @@
 | Ukuran setelah ekstrak | maks. 2 GiB total, 1 GiB per file | workflow |
 | Ditolak | path absolut, drive letter, `..` | dashboard dan workflow |
 | Ditolak | symlink, entri berpassword | workflow |
+| Batas waktu | render 45 menit | workflow |
 
 Pengaturan render: kualitas draft/standard/high, output MP4. Pilihan FPS (24/25/30/50/60) hanya berlaku untuk HyperFrames.
 
@@ -29,6 +30,7 @@ project.zip
 - `package.json` tidak dipakai. Workflow tidak meng-install dependency project.
 - Gunakan path relatif (`assets/logo.png`), bukan path komputer lokal.
 - Renderer: `@hyperframes/producer@0.10.60`, Node 22.19.0.
+- Font sistem di sandbox: Liberation, Noto, dan Noto Color Emoji. Font lain sertakan di `assets/`.
 
 ### Contoh index.html
 
@@ -107,10 +109,12 @@ zip -r ../project.zip . -x 'node_modules/*' '.git/*' '.env*' 'out/*' '*.DS_Store
 | `remotion` tidak terdaftar | Tambahkan ke dependencies |
 | Entry file not found | Periksa kolom Entry file |
 | Composition ID kosong | Isi di dashboard |
+| Font berbeda dari di komputer | Sertakan file font di ZIP |
+| Sebab lain | Buka **Files & log**, baca `render.log` |
 
 ## 6. Keamanan
 
 - ZIP di-commit ke `uploads/` di repo storage **privat**. ZIP yang lama tetap ada di git history repo itu.
 - Jangan sertakan `.env`, token, atau data internal.
-- Project Remotion menjalankan kode di runner; render hanya ZIP yang dipercaya.
-- Hasil render disimpan sebagai GitHub Release di repo privat sampai Anda hapus.
+- Kode di ZIP (kedua engine) dijalankan di container terisolasi tanpa token, tetapi punya akses internet. Render hanya ZIP yang dipercaya.
+- Hasil render disimpan sebagai GitHub Release di repo privat sampai Anda hapus (tombol **Delete** di dashboard).
