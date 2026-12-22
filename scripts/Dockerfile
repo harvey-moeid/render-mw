@@ -9,7 +9,7 @@ ENV HOME=/opt/home
 RUN mkdir -p /opt/home /tools
 WORKDIR /tools
 RUN npm init -y >/dev/null \
-    && npm install --no-audit --no-fund @hyperframes/producer@0.10.32 hyperframes@0.10.32 \
+    && npm install --no-audit --no-fund @hyperframes/producer@0.10.60 hyperframes@0.10.60 \
     && npx hyperframes browser ensure
 COPY render-hyperframes.mjs render-in-container.sh /tools/
 # Name the browser explicitly: HyperFrames ignores a cached build owned by a different UID than the one rendering.

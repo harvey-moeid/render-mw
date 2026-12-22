@@ -8,7 +8,7 @@ mengisi data, scene, dan karakter; kerangka teknis sudah tetap.
 
 | Paket | Versi |
 |---|---|
-| `remotion`, `@remotion/cli`, `@remotion/fonts`, `@remotion/layout-utils` | `4.0.545` |
+| `remotion`, `@remotion/cli`, `@remotion/fonts`, `@remotion/layout-utils` | `4.0.551` |
 | `react`, `react-dom` | `19.0.0` |
 | `typescript` / `@types/react` | `5.7.3` / `19.0.0` |
 
@@ -22,7 +22,7 @@ Kenapa bukan `4.0.450` (versi uji di run #1)? Di registry, `@remotion/cli@4.0.45
 pada paket `4.0.449`, dan `@remotion/fonts@4.0.450` membawa `remotion@4.0.449` sendiri.
 Hasilnya `npx remotion versions` melaporkan *version mismatch* dan memuat `@remotion/fonts`
 melempar "Multiple versions of Remotion detected". Run #1 aman karena hanya memakai
-`remotion` + `@remotion/cli`. Di `4.0.545` semua paket konsisten.
+`remotion` + `@remotion/cli`. Di `4.0.551` semua paket konsisten.
 
 ## Cara pakai
 

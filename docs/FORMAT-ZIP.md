@@ -28,7 +28,7 @@ project.zip
 - Folder berawalan titik, `node_modules`, dan `__MACOSX` dilewati saat mencari entry.
 - `package.json` tidak dipakai. Workflow tidak meng-install dependency project.
 - Gunakan path relatif (`assets/logo.png`), bukan path komputer lokal.
-- Renderer: `@hyperframes/producer@0.10.32`, Node 22.19.0.
+- Renderer: `@hyperframes/producer@0.10.60`, Node 22.19.0.
 
 ### Contoh index.html
 
@@ -57,7 +57,7 @@ project.zip
 
 ### Konvensi komposisi
 
-Rujukan: https://hyperframes.heygen.com/reference/html-schema (dokumentasi terbaru, bisa berbeda dari versi 0.10.32).
+Rujukan: https://hyperframes.heygen.com/reference/html-schema (dokumentasi terbaru, bisa berbeda dari versi 0.10.60).
 
 - Root wajib punya `data-composition-id`, `data-width`, `data-height`.
 - Key `window.__timelines` harus sama dengan `data-composition-id`.
