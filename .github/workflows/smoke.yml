@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   smoke:
@@ -22,6 +23,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Pull prebuilt sandbox image
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/pull-image.sh
+
       - name: Render example
         env:
           ENGINE: ${{ matrix.engine }}
@@ -30,6 +37,7 @@ jobs:
           RENDER_QUALITY: draft
           COMPOSITION_ID: Smoke
           ENTRY_FILE: src/index.ts
+          SANDBOX_PREBUILT: ${{ steps.image.outputs.prebuilt }}
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           cp -r "examples/$ENGINE" "$RUNNER_TEMP/project"

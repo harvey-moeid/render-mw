@@ -21,7 +21,12 @@ case "$ENGINE" in
     CRF=18
     [ "$RENDER_QUALITY" = draft ] && CRF=28
     [ "$RENDER_QUALITY" = high ] && CRF=14
-    npx --no-install remotion render "$ENTRY_FILE" "$COMPOSITION_ID" "/out/$JOB_ID.mp4" --codec=h264 --crf="$CRF" --log=info
+    # Reuse the browser in the image, only for the Remotion version the smoke test covers. Others download their own.
+    BROWSER=()
+    if [ "$VERSION" = 4.0.551 ] && [ -x "${PRODUCER_HEADLESS_SHELL_PATH:-}" ]; then
+      BROWSER=(--browser-executable="$PRODUCER_HEADLESS_SHELL_PATH")
+    fi
+    npx --no-install remotion render "$ENTRY_FILE" "$COMPOSITION_ID" "/out/$JOB_ID.mp4" --codec=h264 --crf="$CRF" --log=info "${BROWSER[@]}"
     ;;
   *) fail 'Unknown engine.' ;;
 esac

@@ -2,7 +2,10 @@
 # Usage: sandbox.sh PROJECT_DIR OUTPUT_DIR  (ENGINE, JOB_ID, ... come from the environment)
 # Only the variables listed below reach the container.
 set -euo pipefail
-docker build --quiet --tag render-sandbox "$(dirname "$0")"
+# SANDBOX_PREBUILT=true means pull-image.sh already tagged the image from GHCR.
+if [ "${SANDBOX_PREBUILT:-}" != true ]; then
+  docker build --quiet --tag render-sandbox "$(dirname "$0")"
+fi
 NAME="render-$$"
 LIMIT="${RENDER_TIMEOUT_SECONDS:-2700}"  # 45 minutes
 status=0

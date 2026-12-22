@@ -1,0 +1,30 @@
+name: Build sandbox image
+
+# Publishes the sandbox image to GHCR whenever the files baked into it change. Uses no user secrets.
+on:
+  push:
+    branches: ['**']
+    paths: ['scripts/Dockerfile', 'scripts/render-hyperframes.mjs', 'scripts/render-in-container.sh', 'scripts/image-ref.sh', '.github/workflows/image.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          IMAGE="$(bash scripts/image-ref.sh)"
+          docker build --tag "$IMAGE" --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" scripts
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
