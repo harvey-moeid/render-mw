@@ -84,7 +84,7 @@ Project dari ZIP dijalankan di dalam container Docker (`scripts/sandbox.sh`) tan
 - Upload dari browser maksimal 25 MB.
 - Batas waktu: render 45 menit, seluruh job 60 menit.
 - Riwayat di dashboard menampilkan 20 job terakhir.
-- Image sandbox dibangun ulang tiap run (tambahan sekitar 1-2 menit).
+- Image sandbox diambil dari GHCR (dibuat oleh `image.yml`). Kalau belum tersedia, image dibangun di run itu.
 - ZIP yang dihapus tetap ada di git history repo storage.
 
 ## Struktur repo
@@ -92,7 +92,7 @@ Project dari ZIP dijalankan di dalam container Docker (`scripts/sandbox.sh`) tan
 | Path | Isi |
 |---|---|
 | `src/`, `public/`, `index.html` | Dashboard (React + Vite) |
-| `.github/workflows/` | `render.yml`, `deploy.yml`, `ci.yml`, `smoke.yml` |
+| `.github/workflows/` | `render.yml`, `deploy.yml`, `ci.yml`, `smoke.yml`, `image.yml` |
 | `scripts/` | Dockerfile sandbox, skrip render, ekstraktor ZIP |
 | `examples/` | Contoh kecil untuk smoke test |
 | `templates/remotion-tiktok/` | Starter Remotion 9:16 |
